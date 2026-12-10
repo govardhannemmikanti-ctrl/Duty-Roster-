@@ -1,7 +1,7 @@
 
 import streamlit as st
-import pandas as pd
 from datetime import date, timedelta
+from supabase import create_client
 
 st.set_page_config(
     page_title="Duty Roster",
@@ -13,10 +13,27 @@ st.title("📋 NAMASTE SIR MOBILE CANTEEN")
 st.subheader("Duty Roster Management System")
 
 st.write("Daily Duty | Monthly Roster | Employee Management")
-
 st.divider()
 
-st.info("Welcome to Duty Roster")
+try:
+    supabase = create_client(
+        st.secrets["SUPABASE_URL"],
+        st.secrets["SUPABASE_KEY"]
+    )
+
+    # Test database API connection
+    result = (
+        supabase.table("locations")
+        .select("id")
+        .limit(1)
+        .execute()
+    )
+
+    st.success("Supabase connection successful!")
+
+except Exception as e:
+    st.error("Connection error. Please check Supabase Secrets.")
+    st.caption(str(e))
 
 today = date.today()
 
@@ -25,8 +42,3 @@ st.write(
     "Tomorrow's Date:",
     (today + timedelta(days=1)).strftime("%d/%m/%Y")
 )
-
-st.success("Duty Roster application is running!")
-
-st.caption("Admin and Manager login will be connected next.")
-
