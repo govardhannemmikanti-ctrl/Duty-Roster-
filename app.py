@@ -541,7 +541,91 @@ else:
                 st.warning(
                     "Please add active employees and locations first."
                     )
-                                
+
+            
+            st.divider()
+            st.subheader("👥 Employee Master")
+
+            with st.expander("➕ Add New Employee"):
+
+                with st.form("add_employee_form"):
+                    new_employee_name = st.text_input(
+                        "Employee Name"
+                    )
+
+                    new_employee_type = st.selectbox(
+                        "Employee Type",
+                        ["regular", "odc"]
+                    )
+
+                    add_employee = st.form_submit_button(
+                        "Add Employee"
+                    )
+
+                if add_employee:
+                    if not new_employee_name.strip():
+                        st.error("Enter employee name.")
+                    else:
+                        try:
+                            existing_names = [
+                                e["employee_name"].strip().lower()
+                                for e in emp_result.data
+                            ]
+
+                            if new_employee_name.strip().lower() in existing_names:
+                                st.error("Employee already exists.")
+                            else:
+                                supabase.table("employees").insert({
+                                    "employee_name": new_employee_name.strip(),
+                                    "employee_type": new_employee_type,
+                                    "active": True
+                                }).execute()
+
+                                st.success("Employee added successfully!")
+                                st.rerun()
+
+                        except Exception:
+                            st.error("Could not add employee.")
+
+            with st.expander("➖ Deactivate Employee"):
+
+                active_employees = [
+                    e for e in emp_result.data
+                    if e["employee_name"]
+                ]
+
+                employee_to_deactivate = st.selectbox(
+                    "Select Employee",
+                    active_employees,
+                    format_func=lambda e: e["employee_name"],
+                    key="deactivate_employee"
+                )
+
+                confirm_deactivate = st.checkbox(
+                    "Confirm deactivation"
+                )
+
+                if st.button("Deactivate Employee"):
+                    if not confirm_deactivate:
+                        st.warning("Please confirm first.")
+                    else:
+                        try:
+                            supabase.table("employees").update({
+                                "active": False
+                            }).eq(
+                                "id",
+                                employee_to_deactivate["id"]
+                            ).execute()
+
+                            st.success(
+                                "Employee deactivated. "
+                                "Historical records are preserved."
+                            )
+                            st.rerun()
+
+                        except Exception:
+                            st.error("Could not deactivate employee.")
+                            
             st.subheader("Management Modules")
             st.write("""
             - Daily Duty Roster
