@@ -245,6 +245,7 @@ else:
                         str(item["location_id"])
                     )
 
+                st.write("DEBUG - Location IDs:", child_locations.get("1", []))
                 off_result = (
                     supabase.table("weekly_off")
                     .select("employee_id,weekday")
