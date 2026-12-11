@@ -360,11 +360,31 @@ else:
                     for r in roster_rows
                 ]
 
+                
                 st.dataframe(
                     display_rows,
                     use_container_width=True,
-                    hide_index=True
+                    hide_index=True,
+                    column_config={
+                        "S.NO": st.column_config.NumberColumn(
+                            "S.NO",
+                            width="small"
+                        ),
+                        "NAMES": st.column_config.TextColumn(
+                            "NAMES",
+                            width="medium"
+                        ),
+                        "LOCATION": st.column_config.TextColumn(
+                            "LOCATION",
+                            width="large"
+                        ),
+                        "SHIFT": st.column_config.TextColumn(
+                            "SHIFT",
+                            width="small"
+                        )
+                    }
                 )
+                
 
                 st.caption(
                     f"Active employees: {len(roster_rows)}"
