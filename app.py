@@ -223,6 +223,7 @@ else:
                     str(l["id"]): l["name"] for l in loc_result.data
                 }
 
+                st.write("DEBUG - Location Master:", locations)
                 duty_result = (
                     supabase.table("duty_roster")
                     .select(
