@@ -874,7 +874,7 @@ else:
             else:
                 st.info("No existing duties for this selected date.")
 
-                        st.divider()
+            st.divider()
             st.subheader("📅 Weekly OFF Management")
 
             weekday_options = {
