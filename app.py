@@ -677,7 +677,180 @@ else:
 
                 except Exception:
                     st.error("Could not add the second location.")
-                    
+              
+            st.divider()
+            st.subheader("✏️ Admin Edit Existing Duty")
+
+            edit_duties = (
+                supabase.table("duty_roster")
+                .select("id,duty_date,employee_id,location_id,shift")
+                .eq("duty_date", selected_date.isoformat())
+                .execute()
+            )
+
+            if edit_duties.data:
+
+                employee_names = {
+                    int(e["id"]): e["employee_name"]
+                    for e in emp_result.data
+                }
+
+                location_names = {
+                    int(l["id"]): l["name"]
+                    for l in loc_result.data
+                }
+
+                edit_options = {
+                    f'{employee_names.get(int(d["employee_id"]), "Unknown")} (Duty ID: {d["id"]})': d["id"]
+                    for d in edit_duties.data
+                }
+
+                selected_edit = st.selectbox(
+                    "Select Existing Duty",
+                    list(edit_options.keys()),
+                    key="edit_existing_duty"
+                )
+
+                edit_id = edit_options[selected_edit]
+
+                edit_row = next(
+                    d for d in edit_duties.data
+                    if d["id"] == edit_id
+                )
+
+                old_child = (
+                    supabase.table("duty_roster_locations")
+                    .select("location_id")
+                    .eq("duty_roster_id", edit_id)
+                    .execute()
+                )
+
+                old_location_ids = [
+                    int(x["location_id"])
+                    for x in old_child.data
+                ]
+
+                old_location_ids = list(dict.fromkeys(
+                    [int(edit_row["location_id"])] + old_location_ids
+                ))
+
+                old_second_id = next(
+                    (x for x in old_location_ids
+                     if x != int(edit_row["location_id"])),
+                    None
+                )
+
+                location_options_list = list(location_names.values())
+
+                first_default = location_names.get(
+                    int(edit_row["location_id"])
+                )
+
+                second_default = (
+                    location_names.get(old_second_id)
+                    if old_second_id else "None"
+                )
+
+                with st.form("admin_edit_duty_form"):
+
+                    edit_first = st.selectbox(
+                        "First Location",
+                        location_options_list,
+                        index=location_options_list.index(first_default)
+                    )
+
+                    second_options = ["None"] + location_options_list
+
+                    edit_second = st.selectbox(
+                        "Second Location",
+                        second_options,
+                        index=(
+                            second_options.index(second_default)
+                            if second_default in second_options else 0
+                        )
+                    )
+
+                    edit_shift = st.selectbox(
+                        "Shift",
+                        ["A", "D", "G", "Bk", "Bk2", "B", "C", "6:00pm"],
+                        index=(
+                            ["A", "D", "G", "Bk", "Bk2", "B", "C", "6:00pm"].index(
+                                edit_row["shift"]
+                            )
+                            if edit_row["shift"] in
+                            ["A", "D", "G", "Bk", "Bk2", "B", "C", "6:00pm"]
+                            else 0
+                        )
+                    )
+
+                    save_edit = st.form_submit_button(
+                        "Save Duty Changes"
+                    )
+
+                if save_edit:
+
+                    first_id = next(
+                        k for k, v in location_names.items()
+                        if v == edit_first
+                    )
+
+                    second_id = (
+                        next(
+                            k for k, v in location_names.items()
+                            if v == edit_second
+                        )
+                        if edit_second != "None" else None
+                    )
+
+                    if second_id == first_id:
+                        st.error("First and second locations must be different.")
+                    else:
+                        try:
+                            (
+                                supabase.table("duty_roster")
+                                .update({
+                                    "location_id": first_id,
+                                    "shift": edit_shift
+                                })
+                                .eq("id", edit_id)
+                                .execute()
+                            )
+
+                            (
+                                supabase.table("duty_roster_locations")
+                                .delete()
+                                .eq("duty_roster_id", edit_id)
+                                .execute()
+                            )
+
+                            new_locations = [
+                                {
+                                    "duty_roster_id": edit_id,
+                                    "location_id": first_id
+                                }
+                            ]
+
+                            if second_id is not None:
+                                new_locations.append({
+                                    "duty_roster_id": edit_id,
+                                    "location_id": second_id
+                                })
+
+                            (
+                                supabase.table("duty_roster_locations")
+                                .insert(new_locations)
+                                .execute()
+                            )
+
+                            st.success("Duty updated successfully!")
+                            st.rerun()
+
+                        except Exception:
+                            st.error("Could not update duty. Please check permissions.")
+
+            else:
+                st.info("No existing duties for this selected date.")
+        
             st.subheader("👥 Employee Master")
 
             with st.expander("➕ Add New Employee"):
