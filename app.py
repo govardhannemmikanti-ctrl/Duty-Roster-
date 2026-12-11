@@ -391,7 +391,157 @@ else:
                     "Could not load the roster. Please check "
                     "the Supabase tables and permissions."
                 )
-                
+
+            
+            st.divider()
+            st.subheader("➕ Add New Duty")
+
+            employee_options = {
+                f'{e["employee_name"]} (ID: {e["id"]})': e["id"]
+                for e in emp_result.data
+            }
+
+            location_options = {
+                loc["name"]: loc["id"]
+                for loc in loc_result.data
+            }
+
+            shift_options = [
+                "A", "D", "G", "Bk", "Bk2", "B", "C", "6:00pm"
+            ]
+
+            if employee_options and location_options:
+
+                with st.form("add_duty_form"):
+
+                    duty_date = st.date_input(
+                        "Duty Date",
+                        value=tomorrow,
+                        key="add_duty_date"
+                    )
+
+                    employee_name = st.selectbox(
+                        "Select Employee",
+                        list(employee_options.keys())
+                    )
+
+                    first_location = st.selectbox(
+                        "First Location",
+                        list(location_options.keys())
+                    )
+
+                    second_options = [
+                        "None"
+                    ] + [
+                        name for name in location_options
+                        if name != first_location
+                    ]
+
+                    second_location = st.selectbox(
+                        "Second Location (Optional)",
+                        second_options
+                    )
+
+                    shift = st.selectbox(
+                        "Select Shift",
+                        shift_options
+                    )
+
+                    save_duty = st.form_submit_button(
+                        "Save Duty",
+                        use_container_width=True
+                    )
+
+                if save_duty:
+
+                    employee_id = employee_options[employee_name]
+                    first_id = location_options[first_location]
+
+                    selected_location_ids = [first_id]
+
+                    if second_location != "None":
+                        selected_location_ids.append(
+                            location_options[second_location]
+                        )
+
+                    try:
+                        # Prevent duplicate employee entry
+                        existing = (
+                            supabase.table("duty_roster")
+                            .select("id")
+                            .eq("duty_date", duty_date.isoformat())
+                            .eq("employee_id", employee_id)
+                            .execute()
+                        )
+
+                        if existing.data:
+                            st.error(
+                                "This employee already has a duty "
+                                "entry for this date."
+                            )
+
+                        else:
+                            # Save main duty row
+                            saved = (
+                                supabase.table("duty_roster")
+                                .insert({
+                                    "duty_date": duty_date.isoformat(),
+                                    "employee_id": employee_id,
+                                    "location_id": first_id,
+                                    "shift": shift
+                                })
+                                .execute()
+                            )
+
+                            if not saved.data:
+                                st.error("Duty was not saved.")
+
+                            else:
+                                duty_id = saved.data[0]["id"]
+
+                                # Save all assigned locations
+                                child_rows = [
+                                    {
+                                        "duty_roster_id": duty_id,
+                                        "location_id": loc_id
+                                    }
+                                    for loc_id in selected_location_ids
+                                ]
+
+                                try:
+                                    supabase.table(
+                                        "duty_roster_locations"
+                                    ).insert(child_rows).execute()
+
+                                    st.success(
+                                        "Duty saved successfully!"
+                                    )
+                                    st.rerun()
+
+                                except Exception:
+                                    # Remove incomplete duty
+                                    supabase.table(
+                                        "duty_roster"
+                                    ).delete().eq(
+                                        "id", duty_id
+                                    ).execute()
+
+                                    st.error(
+                                        "Could not save locations. "
+                                        "The incomplete duty was removed."
+                                    )
+
+                    except Exception:
+                        st.error(
+                            "Could not save duty. Check database "
+                            "permissions and try again."
+                        )
+
+            else:
+                st.warning(
+                    "Please add active employees and locations first."
+                    )
+                                
             st.subheader("Management Modules")
             st.write("""
             - Daily Duty Roster
