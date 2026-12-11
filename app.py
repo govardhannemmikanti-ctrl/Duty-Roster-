@@ -589,6 +589,95 @@ else:
 
             
             st.divider()
+            
+            st.divider()
+            st.subheader("➕ Add Second Location")
+
+            with st.form("add_second_location_form"):
+
+                second_duty_date = st.date_input(
+                    "Select Duty Date",
+                    value=selected_date,
+                    key="second_location_date"
+                )
+
+                second_employee = st.selectbox(
+                    "Select Employee",
+                    list(employee_options.keys()),
+                    key="second_location_employee"
+                )
+
+                second_location = st.selectbox(
+                    "Select Second Location",
+                    list(location_options.keys()),
+                    key="second_location_name"
+                )
+
+                add_second = st.form_submit_button(
+                    "Add Second Location"
+                )
+
+            if add_second:
+                try:
+                    employee_id = employee_options[second_employee]
+                    location_id = location_options[second_location]
+
+                    duty = (
+                        supabase.table("duty_roster")
+                        .select("id,location_id,shift")
+                        .eq("duty_date", second_duty_date.isoformat())
+                        .eq("employee_id", employee_id)
+                        .limit(1)
+                        .execute()
+                    )
+
+                    if not duty.data:
+                        st.error("No saved duty found for this employee and date.")
+                    else:
+                        duty_row = duty.data[0]
+                        duty_id = duty_row["id"]
+
+                        existing = (
+                            supabase.table("duty_roster_locations")
+                            .select("location_id")
+                            .eq("duty_roster_id", duty_id)
+                            .execute()
+                        )
+
+                        existing_ids = {
+                            int(x["location_id"])
+                            for x in existing.data
+                        }
+
+                        existing_ids.add(int(duty_row["location_id"]))
+
+                        if location_id in existing_ids:
+                            st.warning("This location is already assigned.")
+                        elif len(existing_ids) >= 2:
+                            st.warning("This employee already has two locations.")
+                        else:
+                            missing_rows = [
+                                {
+                                    "duty_roster_id": duty_id,
+                                    "location_id": loc_id
+                                }
+                                for loc_id in [duty_row["location_id"], location_id]
+                                if int(loc_id) not in existing_ids
+                            ]
+
+                            supabase.table(
+                                "duty_roster_locations"
+                            ).insert(missing_rows).execute()
+
+                            st.success(
+                                "Second location added successfully. "
+                                "The existing shift is unchanged."
+                            )
+                            st.rerun()
+
+                except Exception:
+                    st.error("Could not add the second location.")
+                    
             st.subheader("👥 Employee Master")
 
             with st.expander("➕ Add New Employee"):
