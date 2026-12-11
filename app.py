@@ -190,6 +190,208 @@ else:
 
             st.success("Admin Dashboard is connected.")
 
+            
+            st.subheader("📋 Daily Duty Roster")
+
+            selected_date = st.date_input(
+                "Select Roster Date",
+                value=today,
+                key="roster_date"
+            )
+
+            try:
+                # Employee master
+                emp_result = (
+                    supabase.table("employees")
+                    .select("id,employee_name,employee_type")
+                    .eq("active", True)
+                    .execute()
+                )
+
+                employees = {
+                    str(e["id"]): e
+                    for e in emp_result.data
+                }
+
+                # Location master
+                loc_result = (
+                    supabase.table("locations")
+                    .select("id,name")
+                    .eq("active", True)
+                    .execute()
+                )
+
+                locations = {
+                    str(loc["id"]): loc["name"]
+                    for loc in loc_result.data
+                }
+
+                # Duty entries for selected date
+                duty_result = (
+                    supabase.table("duty_roster")
+                    .select(
+                        "id,duty_date,employee_id,location_id,shift"
+                    )
+                    .eq("duty_date", selected_date.isoformat())
+                    .execute()
+                )
+
+                # Additional locations for each duty
+                child_result = (
+                    supabase.table("duty_roster_locations")
+                    .select("duty_roster_id,location_id")
+                    .execute()
+                )
+
+                child_locations = {}
+                for item in child_result.data:
+                    duty_id = str(item["duty_roster_id"])
+                    child_locations.setdefault(duty_id, []).append(
+                        str(item["location_id"])
+                    )
+
+                # Weekly OFF
+                off_result = (
+                    supabase.table("weekly_off")
+                    .select("employee_id,weekday")
+                    .execute()
+                )
+
+                # Leave records
+                leave_result = (
+                    supabase.table("leaves")
+                    .select("employee_id,from_date,to_date")
+                    .execute()
+                )
+
+                leave_ids = set()
+                for leave in leave_result.data:
+                    if (
+                        leave["from_date"] <= selected_date.isoformat()
+                        <= leave["to_date"]
+                    ):
+                        leave_ids.add(str(leave["employee_id"]))
+
+                duty_employee_ids = set()
+                roster_rows = []
+
+                for duty in duty_result.data:
+                    emp_id = str(duty["employee_id"])
+
+                    if emp_id not in employees:
+                        continue
+
+                    if emp_id in leave_ids:
+                        continue
+
+                    employee = employees[emp_id]
+                    duty_employee_ids.add(emp_id)
+
+                    location_ids = child_locations.get(
+                        str(duty["id"]), []
+                    )
+
+                    if not location_ids:
+                        location_ids = [str(duty["location_id"])]
+
+                    location_names = [
+                        locations[lid]
+                        for lid in location_ids
+                        if lid in locations
+                    ]
+
+                    roster_rows.append({
+                        "priority": (
+                            0 if employee["employee_type"] == "regular"
+                            else 1
+                        ),
+                        "S.NO": 0,
+                        "NAMES": employee["employee_name"],
+                        "LOCATION": " and ".join(location_names),
+                        "SHIFT": duty["shift"]
+                    })
+
+                # Weekly OFF entries
+                off_ids = set()
+
+                for item in off_result.data:
+                    emp_id = str(item["employee_id"])
+
+                    if (
+                        emp_id in employees
+                        and item["weekday"] == selected_date.weekday()
+                        and emp_id not in duty_employee_ids
+                        and emp_id not in leave_ids
+                    ):
+                        off_ids.add(emp_id)
+
+                for emp_id in off_ids:
+                    employee = employees[emp_id]
+                    roster_rows.append({
+                        "priority": 2,
+                        "S.NO": 0,
+                        "NAMES": employee["employee_name"],
+                        "LOCATION": "",
+                        "SHIFT": "W/OFF"
+                    })
+
+                # Leave entries
+                for emp_id in leave_ids:
+                    if emp_id not in employees:
+                        continue
+
+                    employee = employees[emp_id]
+                    roster_rows.append({
+                        "priority": 3,
+                        "S.NO": 0,
+                        "NAMES": employee["employee_name"],
+                        "LOCATION": "",
+                        "SHIFT": "LEAVE"
+                    })
+
+                # Final sorting
+                roster_rows.sort(
+                    key=lambda x: (
+                        x["priority"],
+                        x["NAMES"].lower()
+                    )
+                )
+
+                for number, item in enumerate(roster_rows, start=1):
+                    item["S.NO"] = number
+
+                display_rows = [
+                    {
+                        "S.NO": item["S.NO"],
+                        "NAMES": item["NAMES"],
+                        "LOCATION": item["LOCATION"],
+                        "SHIFT": item["SHIFT"]
+                    }
+                    for item in roster_rows
+                ]
+
+                st.markdown(
+                    f"**NAMASTE SIR MOBILE CANTEEN DUTY ROTA ON "
+                    f"{selected_date.strftime('%d/%m/%Y')}**"
+                )
+
+                if display_rows:
+                    st.dataframe(
+                        display_rows,
+                        use_container_width=True,
+                        hide_index=True
+                    )
+                else:
+                    st.info(
+                        "No duty, W/OFF or LEAVE entries for this date."
+                    )
+
+            except Exception:
+                st.error(
+                    "Could not load the roster. Please check "
+                    "the Supabase tables and permissions."
+                )
+                
             st.subheader("Management Modules")
             st.write("""
             - Daily Duty Roster
