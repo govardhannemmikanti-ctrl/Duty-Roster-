@@ -302,7 +302,7 @@ else:
                             for x in ids if x in locations
                         ]
 
-                        st.write("DEBUG - Outlet Names:", names)
+                        
                         location_name = " and ".join(names)
                         shift_name = duty["shift"]
 
