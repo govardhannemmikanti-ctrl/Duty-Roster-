@@ -1198,7 +1198,7 @@ else:
                 st.info("No active employees found.")
 
                         st.divider()
-            st.subheader("❌ Cancel Employee Leave")
+                        st.subheader("❌ Cancel Employee Leave")
 
             try:
                 leave_records = (
