@@ -875,7 +875,9 @@ else:
                 st.info("No existing duties for this selected date.")
 
             st.divider()
-            st.subheader("📅 Weekly OFF Management")
+            
+            st.divider()
+            st.subheader("📅 Regular Staff Weekly OFF")
 
             weekday_options = {
                 "Monday": 0,
@@ -887,57 +889,121 @@ else:
                 "Sunday": 6
             }
 
-            active_employees = {
-                e["employee_name"]: e["id"]
+            regular_employees = {
+                f'{e["employee_name"]} (ID: {e["id"]})': e["id"]
                 for e in emp_result.data
+                if e["employee_type"] == "regular"
             }
 
-            with st.form("weekly_off_form"):
-                off_employee = st.selectbox(
-                    "Select Employee",
-                    list(active_employees.keys())
-                )
+            if regular_employees:
 
-                off_weekday = st.selectbox(
-                    "Select Weekly OFF Day",
-                    list(weekday_options.keys())
-                )
+                with st.form("weekly_off_form"):
+                    off_employee = st.selectbox(
+                        "Select Regular Employee",
+                        list(regular_employees.keys())
+                    )
 
-                save_weekly_off = st.form_submit_button(
-                    "Save Weekly OFF"
-                )
+                    off_weekday = st.selectbox(
+                        "Select Weekly OFF Day",
+                        list(weekday_options.keys())
+                    )
 
-            if save_weekly_off:
+                    save_weekly_off = st.form_submit_button(
+                        "Save / Change Weekly OFF"
+                    )
+
+                if save_weekly_off:
+                    try:
+                        employee_id = regular_employees[off_employee]
+
+                        existing_off = (
+                            supabase.table("weekly_off")
+                            .select("id")
+                            .eq("employee_id", employee_id)
+                            .limit(1)
+                            .execute()
+                        )
+
+                        if existing_off.data:
+                            supabase.table("weekly_off").update({
+                                "weekday": weekday_options[off_weekday]
+                            }).eq(
+                                "employee_id", employee_id
+                            ).execute()
+                        else:
+                            supabase.table("weekly_off").insert({
+                                "employee_id": employee_id,
+                                "weekday": weekday_options[off_weekday]
+                            }).execute()
+
+                        st.success("Weekly OFF saved successfully!")
+                        st.rerun()
+
+                    except Exception as e:
+                        st.error(f"Could not save Weekly OFF: {e}")
+
+                st.divider()
+                st.subheader("❌ Cancel Regular Staff Weekly OFF")
+
                 try:
-                    employee_id = active_employees[off_employee]
-
-                    existing_off = (
+                    saved_offs = (
                         supabase.table("weekly_off")
-                        .select("id")
-                        .eq("employee_id", employee_id)
-                        .limit(1)
+                        .select("employee_id,weekday")
                         .execute()
                     )
 
-                    if existing_off.data:
-                        supabase.table("weekly_off").update({
-                            "weekday": weekday_options[off_weekday]
-                        }).eq(
-                            "employee_id", employee_id
-                        ).execute()
-                    else:
-                        supabase.table("weekly_off").insert({
-                            "employee_id": employee_id,
-                            "weekday": weekday_options[off_weekday]
-                        }).execute()
+                    saved_options = {}
 
-                    st.success(
-                        f"Weekly OFF saved for {off_employee}: {off_weekday}"
-                    )
-                    st.rerun()
+                    for item in saved_offs.data:
+                        for emp in emp_result.data:
+                            if (
+                                emp["id"] == item["employee_id"]
+                                and emp["employee_type"] == "regular"
+                            ):
+                                day_name = next(
+                                    day for day, number in weekday_options.items()
+                                    if number == item["weekday"]
+                                )
+
+                                label = (
+                                    f'{emp["employee_name"]} '
+                                    f'(ID: {emp["id"]}) - {day_name}'
+                                )
+
+                                saved_options[label] = emp["id"]
+
+                    if saved_options:
+                        with st.form("cancel_weekly_off_form"):
+                            cancel_employee = st.selectbox(
+                                "Select Weekly OFF to Cancel",
+                                list(saved_options.keys())
+                            )
+
+                            cancel_weekly_off = st.form_submit_button(
+                                "Cancel Weekly OFF"
+                            )
+
+                        if cancel_weekly_off:
+                            try:
+                                supabase.table("weekly_off").delete().eq(
+                                    "employee_id",
+                                    saved_options[cancel_employee]
+                                ).execute()
+
+                                st.success("Weekly OFF cancelled successfully!")
+                                st.rerun()
+
+                            except Exception as e:
+                                st.error(f"Could not cancel Weekly OFF: {e}")
+                    else:
+                        st.info("No regular staff Weekly OFF records found.")
 
                 except Exception as e:
-                    st.error(f"Could not save Weekly OFF: {e}")
+                    st.error(f"Could not load Weekly OFF records: {e}")
+
+            else:
+                st.info("No active regular employees found.")
+
             st.subheader("👥 Employee Master")
 
             with st.expander("➕ Add New Employee"):
