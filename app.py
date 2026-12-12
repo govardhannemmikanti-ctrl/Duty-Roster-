@@ -1288,6 +1288,92 @@ else:
                         except Exception:
                             st.error("Could not add employee.")
 
+            
+            with st.expander("✏️ Edit Employee Details"):
+
+                try:
+                    edit_result = (
+                        supabase.table("employees")
+                        .select("id,employee_name,mobile,employee_type")
+                        .eq("active", True)
+                        .order("employee_name")
+                        .execute()
+                    )
+
+                    edit_employees = {
+                        f'{e["employee_name"]} (ID: {e["id"]})': e
+                        for e in edit_result.data
+                    }
+
+                    if edit_employees:
+
+                        selected_edit_name = st.selectbox(
+                            "Select Employee to Edit",
+                            list(edit_employees.keys()),
+                            key="edit_employee_select"
+                        )
+
+                        selected_edit_employee = edit_employees[
+                            selected_edit_name
+                        ]
+
+                        with st.form("edit_employee_form"):
+
+                            edited_name = st.text_input(
+                                "Employee Name",
+                                value=selected_edit_employee["employee_name"]
+                            )
+
+                            edited_mobile = st.text_input(
+                                "Mobile Number",
+                                value=selected_edit_employee.get("mobile") or ""
+                            )
+
+                            edited_type = st.selectbox(
+                                "Employee Type",
+                                ["regular", "odc"],
+                                index=(
+                                    0 if selected_edit_employee["employee_type"]
+                                    == "regular" else 1
+                                )
+                            )
+
+                            save_employee_changes = st.form_submit_button(
+                                "Save Employee Changes"
+                            )
+
+                        if save_employee_changes:
+
+                            if not edited_name.strip():
+                                st.error("Enter employee name.")
+
+                            else:
+                                try:
+                                    supabase.table("employees").update({
+                                        "employee_name": edited_name.strip(),
+                                        "mobile": edited_mobile.strip() or None,
+                                        "employee_type": edited_type
+                                    }).eq(
+                                        "id",
+                                        selected_edit_employee["id"]
+                                    ).execute()
+
+                                    st.success(
+                                        "Employee details updated successfully!"
+                                    )
+                                    st.rerun()
+
+                                except Exception as e:
+                                    st.error(
+                                        f"Could not update employee: {e}"
+                                    )
+
+                    else:
+                        st.info("No active employees found.")
+
+                except Exception as e:
+                    st.error(f"Could not load employees: {e}")
+                    
             with st.expander("➖ Deactivate Employee"):
 
                 active_employees = [
