@@ -1004,6 +1004,113 @@ else:
             else:
                 st.info("No active regular employees found.")
 
+            
+            st.divider()
+            st.subheader("📅 ODC Date-wise W/OFF")
+
+            odc_employees = {
+                f'{e["employee_name"]} (ID: {e["id"]})': e["id"]
+                for e in emp_result.data
+                if e["employee_type"] == "odc"
+            }
+
+            if odc_employees:
+
+                with st.form("odc_daily_off_form"):
+                    odc_employee = st.selectbox(
+                        "Select ODC Employee",
+                        list(odc_employees.keys())
+                    )
+
+                    odc_off_date = st.date_input(
+                        "Select W/OFF Date",
+                        value=tomorrow,
+                        key="odc_off_date"
+                    )
+
+                    assign_odc_off = st.form_submit_button(
+                        "Assign W/OFF"
+                    )
+
+                if assign_odc_off:
+                    try:
+                        employee_id = odc_employees[odc_employee]
+
+                        existing_odc_off = (
+                            supabase.table("odc_daily_off")
+                            .select("id")
+                            .eq("employee_id", employee_id)
+                            .eq("off_date", odc_off_date.isoformat())
+                            .execute()
+                        )
+
+                        if existing_odc_off.data:
+                            st.warning("W/OFF is already assigned for this date.")
+                        else:
+                            supabase.table("odc_daily_off").insert({
+                                "employee_id": employee_id,
+                                "off_date": odc_off_date.isoformat()
+                            }).execute()
+
+                            st.success("ODC W/OFF assigned successfully!")
+                            st.rerun()
+
+                    except Exception as e:
+                        st.error(f"Could not assign ODC W/OFF: {e}")
+
+                st.divider()
+                st.subheader("❌ Cancel ODC Date-wise W/OFF")
+
+                try:
+                    odc_off_records = (
+                        supabase.table("odc_daily_off")
+                        .select("id,employee_id,off_date")
+                        .order("off_date", desc=True)
+                        .execute()
+                    )
+
+                    odc_cancel_options = {}
+
+                    for item in odc_off_records.data:
+                        for emp in emp_result.data:
+                            if (
+                                emp["id"] == item["employee_id"]
+                                and emp["employee_type"] == "odc"
+                            ):
+                                label = (
+                                    f'{emp["employee_name"]} - '
+                                    f'{item["off_date"]}'
+                                )
+                                odc_cancel_options[label] = item["id"]
+
+                    if odc_cancel_options:
+                        with st.form("cancel_odc_off_form"):
+                            cancel_odc_off = st.selectbox(
+                                "Select ODC W/OFF to Cancel",
+                                list(odc_cancel_options.keys())
+                            )
+
+                            cancel_odc_button = st.form_submit_button(
+                                "Cancel ODC W/OFF"
+                            )
+
+                        if cancel_odc_button:
+                            supabase.table("odc_daily_off").delete().eq(
+                                "id",
+                                odc_cancel_options[cancel_odc_off]
+                            ).execute()
+
+                            st.success("ODC W/OFF cancelled successfully!")
+                            st.rerun()
+                    else:
+                        st.info("No ODC W/OFF records found.")
+
+                except Exception as e:
+                    st.error(f"Could not load ODC W/OFF records: {e}")
+
+            else:
+                st.info("No active ODC employees found.")
+                
             st.subheader("👥 Employee Master")
 
             with st.expander("➕ Add New Employee"):
