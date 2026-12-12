@@ -288,18 +288,15 @@ else:
     str(item["employee_id"])
     for item in odc_off_result.data
                 }
+                
                 roster_rows = []
 
                 for emp_id, employee in employees.items():
 
                     duty = duties_by_employee.get(emp_id)
 
-                    if emp_id in leave_ids:
-                        location_name = "LEAVE"
-                        shift_name = "LEAVE"
-                        priority = 3
-
-                    elif duty:
+                    # PRIORITY 1: Assigned duty
+                    if duty:
                         ids = child_locations.get(
                             str(duty["id"]), []
                         )
@@ -312,7 +309,6 @@ else:
                             for x in ids if x in locations
                         ]
 
-                        
                         location_name = " and ".join(names)
                         shift_name = duty["shift"]
 
@@ -321,11 +317,19 @@ else:
                             else 1
                         )
 
+                    # PRIORITY 2: Weekly OFF or ODC date-wise OFF
                     elif emp_id in off_ids or emp_id in odc_off_ids:
                         location_name = "W/OFF"
                         shift_name = "W/OFF"
                         priority = 2
 
+                    # PRIORITY 3: Leave
+                    elif emp_id in leave_ids:
+                        location_name = "LEAVE"
+                        shift_name = "LEAVE"
+                        priority = 3
+
+                    # PRIORITY 4: Normal / no duty
                     else:
                         location_name = ""
                         shift_name = ""
@@ -343,6 +347,14 @@ else:
                         "LOCATION": location_name,
                         "SHIFT": shift_name
                     })
+
+                roster_rows.sort(
+                    key=lambda x: (
+                        x["priority"],
+                        int(x["employee_id"])
+                    )
+                )
+                
 
                 roster_rows.sort(
                     key=lambda x: (
