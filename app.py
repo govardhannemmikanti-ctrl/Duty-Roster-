@@ -1120,7 +1120,131 @@ else:
 
             else:
                 st.info("No active ODC employees found.")
-                
+
+                        st.divider()
+            st.subheader("📅 Assign Employee Leave")
+
+            all_employee_options = {
+                f'{e["employee_name"]} (ID: {e["id"]})': e["id"]
+                for e in emp_result.data
+            }
+
+            if all_employee_options:
+
+                with st.form("assign_employee_leave_form"):
+
+                    leave_employee = st.selectbox(
+                        "Select Employee",
+                        list(all_employee_options.keys())
+                    )
+
+                    leave_from_date = st.date_input(
+                        "Leave From Date",
+                        value=tomorrow,
+                        key="leave_from_date"
+                    )
+
+                    leave_to_date = st.date_input(
+                        "Leave To Date",
+                        value=tomorrow,
+                        key="leave_to_date"
+                    )
+
+                    save_leave = st.form_submit_button(
+                        "Save Employee Leave"
+                    )
+
+                if save_leave:
+
+                    if leave_to_date < leave_from_date:
+                        st.error("To Date cannot be before From Date.")
+
+                    else:
+                        try:
+                            employee_id = all_employee_options[leave_employee]
+
+                            existing_leaves = (
+                                supabase.table("leaves")
+                                .select("from_date,to_date")
+                                .eq("employee_id", employee_id)
+                                .execute()
+                            )
+
+                            overlap = any(
+                                leave_from_date.isoformat() <= item["to_date"]
+                                and leave_to_date.isoformat() >= item["from_date"]
+                                for item in existing_leaves.data
+                            )
+
+                            if overlap:
+                                st.warning(
+                                    "This employee already has leave "
+                                    "during the selected dates."
+                                )
+                            else:
+                                supabase.table("leaves").insert({
+                                    "employee_id": employee_id,
+                                    "from_date": leave_from_date.isoformat(),
+                                    "to_date": leave_to_date.isoformat()
+                                }).execute()
+
+                                st.success("Employee leave saved successfully!")
+                                st.rerun()
+
+                        except Exception as e:
+                            st.error(f"Could not save leave: {e}")
+
+            else:
+                st.info("No active employees found.")
+
+                        st.divider()
+            st.subheader("❌ Cancel Employee Leave")
+
+            try:
+                leave_records = (
+                    supabase.table("leaves")
+                    .select("id,employee_id,from_date,to_date")
+                    .order("from_date", desc=True)
+                    .execute()
+                )
+
+                leave_options = {}
+
+                for item in leave_records.data:
+                    for emp in emp_result.data:
+                        if emp["id"] == item["employee_id"]:
+                            label = (
+                                f'{emp["employee_name"]} - '
+                                f'{item["from_date"]} to {item["to_date"]}'
+                            )
+                            leave_options[label] = item["id"]
+
+                if leave_options:
+
+                    with st.form("cancel_employee_leave_form"):
+                        cancel_leave = st.selectbox(
+                            "Select Leave to Cancel",
+                            list(leave_options.keys())
+                        )
+
+                        cancel_leave_button = st.form_submit_button(
+                            "Cancel Employee Leave"
+                        )
+
+                    if cancel_leave_button:
+                        supabase.table("leaves").delete().eq(
+                            "id",
+                            leave_options[cancel_leave]
+                        ).execute()
+
+                        st.success("Employee leave cancelled successfully!")
+                        st.rerun()
+
+                else:
+                    st.info("No employee leave records found.")
+
+            except Exception as e:
+                st.error(f"Could not load employee leave records: {e}")
             st.subheader("👥 Employee Master")
 
             with st.expander("➕ Add New Employee"):
