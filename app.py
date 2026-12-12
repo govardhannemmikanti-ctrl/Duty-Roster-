@@ -253,6 +253,12 @@ else:
                     .execute()
                 )
 
+                odc_off_result = (
+    supabase.table("odc_daily_off")
+    .select("employee_id,off_date")
+    .eq("off_date", selected_date.isoformat())
+    .execute()
+    )
                 leave_result = (
                     supabase.table("leaves")
                     .select("employee_id,from_date,to_date")
@@ -278,6 +284,10 @@ else:
                     if item["weekday"] == selected_date.weekday():
                         off_ids.add(str(item["employee_id"]))
 
+                odc_off_ids = {
+    str(item["employee_id"])
+    for item in odc_off_result.data
+                }
                 roster_rows = []
 
                 for emp_id, employee in employees.items():
@@ -311,7 +321,7 @@ else:
                             else 1
                         )
 
-                    elif emp_id in off_ids:
+                    elif emp_id in off_ids or emp_id in odc_off_ids:
                         location_name = "W/OFF"
                         shift_name = "W/OFF"
                         priority = 2
