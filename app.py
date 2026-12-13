@@ -1097,7 +1097,7 @@ else:
     e["employee_type"] == "regular"
     and e["active"] == True
                 )
-
+            }
             if regular_employees:
 
                 with st.form("weekly_off_form"):
