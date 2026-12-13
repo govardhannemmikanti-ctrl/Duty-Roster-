@@ -899,7 +899,7 @@ else:
                             )
                             st.rerun()
 
-                except Exception:
+            except Exception:
                     st.error("Could not add the second location.")
               
             st.divider()
