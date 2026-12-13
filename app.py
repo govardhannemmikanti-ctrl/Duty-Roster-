@@ -846,7 +846,7 @@ else:
                 employee_id = employee_options[second_employee]
                 location_id = location_options[second_location]
 
-                    duty = (
+                duty = (
                         supabase.table("duty_roster")
                         .select("id,location_id,shift")
                         .eq("duty_date", second_duty_date.isoformat())
@@ -855,11 +855,11 @@ else:
                         .execute()
                     )
 
-                    if not duty.data:
+         if not duty.data:
                         st.error("No saved duty found for this employee and date.")
-                    else:
-                        duty_row = duty.data[0]
-                        duty_id = duty_row["id"]
+                else:
+                    duty_row = duty.data[0]
+                    duty_id = duty_row["id"]
 
                         existing = (
                             supabase.table("duty_roster_locations")
