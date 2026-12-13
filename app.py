@@ -807,18 +807,18 @@ else:
                                     "Please check database permissions."
                                 )
 
-                   else:
-               st.warning(
+                
+            else:
+                st.warning(
                     "Please add active employees and locations first."
-            )
-            
-            st.divider()
-            
-            st.divider()
-            st.subheader("➕ Add Second Location")
+                )
 
-            with st.form("add_second_location_form"):
+        st.divider()
 
+        st.divider()
+        st.subheader("➕ Add Second Location")
+
+        with st.form("add_second_location_form"):
                 second_duty_date = st.date_input(
                     "Select Duty Date",
                     value=selected_date,
