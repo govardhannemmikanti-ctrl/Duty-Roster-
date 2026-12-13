@@ -1093,8 +1093,10 @@ else:
             regular_employees = {
                 f'{e["employee_name"]} (ID: {e["id"]})': e["id"]
                 for e in emp_result.data
-                if e["employee_type"] == "regular"
-            }
+                if (
+    e["employee_type"] == "regular"
+    and e["active"] == True
+                )
 
             if regular_employees:
 
@@ -1365,7 +1367,7 @@ else:
                                 leave_from_date.isoformat() <= item["to_date"]
                                 and leave_to_date.isoformat() >= item["from_date"]
                                 for item in existing_leaves.data
-                            )
+                 )
 
                             if overlap:
                                 st.warning(
