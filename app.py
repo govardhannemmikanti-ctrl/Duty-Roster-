@@ -861,7 +861,7 @@ else:
                     duty_row = duty.data[0]
                     duty_id = duty_row["id"]
 
-                        existing = (
+                    existing = (
                             supabase.table("duty_roster_locations")
                             .select("location_id")
                             .eq("duty_roster_id", duty_id)
