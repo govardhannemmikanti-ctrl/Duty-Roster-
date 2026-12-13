@@ -868,7 +868,7 @@ else:
                             .execute()
                         )
 
-                        existing_ids = {
+                     existing_ids = {
                             int(x["location_id"])
                             for x in existing.data
                         }
