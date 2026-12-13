@@ -841,10 +841,10 @@ else:
                     "Add Second Location"
                 )
 
-            if add_second:
+                   if add_second:
                 try:
-                    employee_id = employee_options[second_employee]
-                    location_id = location_options[second_location]
+                employee_id = employee_options[second_employee]
+                location_id = location_options[second_location]
 
                     duty = (
                         supabase.table("duty_roster")
