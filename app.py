@@ -877,9 +877,9 @@ else:
 
                 if location_id in existing_ids:
                             st.warning("This location is already assigned.")
-                        elif len(existing_ids) >= 2:
+                elif len(existing_ids) >= 2:
                             st.warning("This employee already has two locations.")
-                        else:
+                else:
                             missing_rows = [
                                 {
                                     "duty_roster_id": duty_id,
