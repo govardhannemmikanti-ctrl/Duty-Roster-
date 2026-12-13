@@ -873,7 +873,7 @@ else:
                             for x in existing.data
                         }
 
-                        existing_ids.add(int(duty_row["location_id"]))
+                existing_ids.add(int(duty_row["location_id"]))
 
                         if location_id in existing_ids:
                             st.warning("This location is already assigned.")
