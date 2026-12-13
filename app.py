@@ -633,6 +633,185 @@ else:
                     )
 
             
+            st.subheader("🛠️ Admin Duty Correction")
+
+            if employee_options and location_options:
+
+                with st.form("admin_duty_correction_form"):
+
+                    correction_date = st.date_input(
+                        "Correction Date",
+                        value=selected_date,
+                        key="admin_correction_date"
+                    )
+
+                    correction_employee = st.selectbox(
+                        "Select Employee",
+                        list(employee_options.keys()),
+                        key="admin_correction_employee"
+                    )
+
+                    correction_first = st.selectbox(
+                        "First Location",
+                        list(location_options.keys()),
+                        key="admin_correction_first"
+                    )
+
+                    correction_second = st.selectbox(
+                        "Second Location (Optional)",
+                        ["None"] + list(location_options.keys()),
+                        key="admin_correction_second"
+                    )
+
+                    correction_shift = st.selectbox(
+                        "Select Shift",
+                        shift_options,
+                        key="admin_correction_shift"
+                    )
+
+                    confirm_override = st.checkbox(
+                        "I confirm this duty should replace LEAVE/W/OFF for this date.",
+                        key="admin_correction_confirm"
+                    )
+
+                    save_correction = st.form_submit_button(
+                        "Save Admin Duty Correction",
+                        use_container_width=True
+                    )
+
+                if save_correction:
+
+                    if not confirm_override:
+                        st.warning(
+                            "Please confirm the correction first."
+                        )
+
+                    else:
+                        correction_employee_id = employee_options[
+                            correction_employee
+                        ]
+
+                        correction_first_id = location_options[
+                            correction_first
+                        ]
+
+                        correction_second_id = (
+                            location_options[correction_second]
+                            if correction_second != "None"
+                            else None
+                        )
+
+                        if correction_second_id == correction_first_id:
+                            st.error(
+                                "First and second locations must be different."
+                            )
+
+                        else:
+                            try:
+                                existing_correction = (
+                                    supabase.table("duty_roster")
+                                    .select("id")
+                                    .eq(
+                                        "duty_date",
+                                        correction_date.isoformat()
+                                    )
+                                    .eq(
+                                        "employee_id",
+                                        correction_employee_id
+                                    )
+                                    .execute()
+                                )
+
+                                if len(existing_correction.data) > 1:
+                                    st.error(
+                                        "Multiple duty records found. "
+                                        "Please check this employee's records."
+                                    )
+
+                                else:
+                                    if existing_correction.data:
+
+                                        correction_duty_id = (
+                                            existing_correction.data[0]["id"]
+                                        )
+
+                                        supabase.table(
+                                            "duty_roster"
+                                        ).update({
+                                            "location_id": correction_first_id,
+                                            "shift": correction_shift
+                                        }).eq(
+                                            "id",
+                                            correction_duty_id
+                                        ).execute()
+
+                                        supabase.table(
+                                            "duty_roster_locations"
+                                        ).delete().eq(
+                                            "duty_roster_id",
+                                            correction_duty_id
+                                        ).execute()
+
+                                    else:
+
+                                        new_correction = (
+                                            supabase.table("duty_roster")
+                                            .insert({
+                                                "duty_date": correction_date.isoformat(),
+                                                "employee_id": correction_employee_id,
+                                                "location_id": correction_first_id,
+                                                "shift": correction_shift
+                                            })
+                                            .execute()
+                                        )
+
+                                        if not new_correction.data:
+                                            st.error(
+                                                "Could not create the duty."
+                                            )
+                                            correction_duty_id = None
+
+                                        else:
+                                            correction_duty_id = (
+                                                new_correction.data[0]["id"]
+                                            )
+
+                                    if correction_duty_id is not None:
+
+                                        correction_locations = [{
+                                            "duty_roster_id": correction_duty_id,
+                                            "location_id": correction_first_id
+                                        }]
+
+                                        if correction_second_id is not None:
+                                            correction_locations.append({
+                                                "duty_roster_id": correction_duty_id,
+                                                "location_id": correction_second_id
+                                            })
+
+                                        supabase.table(
+                                            "duty_roster_locations"
+                                        ).insert(
+                                            correction_locations
+                                        ).execute()
+
+                                        st.success(
+                                            "Admin duty correction saved successfully!"
+                                        )
+
+                                        st.rerun()
+
+                            except Exception:
+                                st.error(
+                                    "Could not save the correction. "
+                                    "Please check database permissions."
+                                )
+
+            else:
+            st.warning(
+                    "Please add active employees and locations first."
+            )
+            
             st.divider()
             
             st.divider()
