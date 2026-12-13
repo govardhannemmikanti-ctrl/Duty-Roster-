@@ -875,7 +875,7 @@ else:
 
                 existing_ids.add(int(duty_row["location_id"]))
 
-                        if location_id in existing_ids:
+                if location_id in existing_ids:
                             st.warning("This location is already assigned.")
                         elif len(existing_ids) >= 2:
                             st.warning("This employee already has two locations.")
