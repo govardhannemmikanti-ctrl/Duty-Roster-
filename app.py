@@ -842,7 +842,7 @@ else:
                 )
 
         if add_second:
-                try:
+            try:
                 employee_id = employee_options[second_employee]
                 location_id = location_options[second_location]
 
