@@ -807,8 +807,8 @@ else:
                                     "Please check database permissions."
                                 )
 
-            else:
-            st.warning(
+                   else:
+               st.warning(
                     "Please add active employees and locations first."
             )
             
