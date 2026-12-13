@@ -855,7 +855,7 @@ else:
                         .execute()
                     )
 
-         if not duty.data:
+                if not duty.data:
                         st.error("No saved duty found for this employee and date.")
                 else:
                     duty_row = duty.data[0]
