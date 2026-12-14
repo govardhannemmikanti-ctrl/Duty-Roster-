@@ -398,7 +398,7 @@ else:
                         int(x["employee_id"])
                     )
       )
-      for number, row in enumerate(roster_rows, 1):
+                  for number, row in enumerate(roster_rows, 1):
                     row["S.NO"] = number
 
                 st.markdown(
