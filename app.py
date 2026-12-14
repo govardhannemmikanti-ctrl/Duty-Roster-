@@ -55,7 +55,7 @@ if not st.session_state.get("logged_in", False):
         )
 
     if submitted:
-        if not mobile.strip() or not password:
+        if not login_id.strip() or not password:
             st.error("Enter mobile number and password.")
         else:
             try:
@@ -63,39 +63,68 @@ if not st.session_state.get("logged_in", False):
                 key = st.secrets["SUPABASE_KEY"]
                 secret = st.secrets["SUPABASE_SECRET_KEY"]
 
-                # Server-side mobile lookup
-                admin_client = create_client(url, secret)
+                
+# Server-side Admin Gmail / Manager mobile lookup
+admin_client = create_client(url, secret)
 
-                result = (
-                    admin_client.table("profiles")
-                    .select(
-                        "id,email,role,active,full_name,mobile"
-                    )
-                    .eq("mobile", mobile.strip())
-                    .limit(1)
-                    .execute()
-                )
+if "@" in login_id:
+    result = (
+        admin_client.table("profiles")
+        .select(
+            "id,email,role,active,full_name,mobile"
+        )
+        .eq("email", login_id.strip().lower())
+        .limit(1)
+        .execute()
+    )
+else:
+    result = (
+        admin_client.table("profiles")
+        .select(
+            "id,email,role,active,full_name,mobile"
+        )
+        .eq("mobile", login_id.strip())
+        .limit(1)
+        .execute()
+           )
+    
 
-                if not result.data:
-                    st.error("Invalid mobile number or password.")
-                else:
-                    profile = result.data[0]
+                
+if not result.data:
+    st.error("Invalid Gmail/mobile number or password.")
+else:
+    profile = result.data[0]
 
-                    if not profile["active"]:
-                        st.error("This account is inactive.")
-                    elif not profile.get("email"):
-                        st.error("Login setup is incomplete.")
-                    else:
-                        auth_client = create_client(url, key)
+    profile_role = str(
+        profile.get("role", "")
+    ).strip().lower()
 
-                        auth_result = (
-                            auth_client.auth.sign_in_with_password({
-                                "email": profile["email"],
-                                "password": password
-                            })
-                        )
+    login_is_email = "@" in login_id
 
-                        session = auth_result.session
+    if login_is_email and profile_role != "admin":
+        st.error("Please use Admin Gmail for Admin login.")
+
+    elif not login_is_email and profile_role != "manager":
+        st.error("Please use Manager mobile number for Manager login.")
+
+    elif not profile["active"]:
+        st.error("This account is inactive.")
+
+    elif not profile.get("email"):
+        st.error("Login setup is incomplete.")
+
+    else:
+        auth_client = create_client(url, key)
+
+        auth_result = (
+            auth_client.auth.sign_in_with_password({
+                "email": profile["email"],
+                "password": password
+            })
+        )
+
+        session = auth_result.session
+        
 
                         if (
                             not session
@@ -111,7 +140,9 @@ if not st.session_state.get("logged_in", False):
                                 session.refresh_token
                             )
                             st.session_state.user_id = profile["id"]
-                            st.session_state.user_role = profile["role"]
+                            st.session_state.user_role = (
+    str(profile["role"]).strip().lower()
+                            )
                             st.session_state.user_name = (
                                 profile.get("full_name") or "User"
                             )
