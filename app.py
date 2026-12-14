@@ -849,12 +849,11 @@ else:
                     "Please add active employees and locations first."
                 )
 
-        st.divider()
 
-        st.divider()
-        st.subheader("➕ Add Second Location")
+            st.divider()
+            st.subheader("➕ Add Second Location")
 
-        with st.form("add_second_location_form"):
+            with st.form("add_second_location_form"):
                 second_duty_date = st.date_input(
                     "Select Duty Date",
                     value=selected_date,
@@ -877,8 +876,8 @@ else:
                     "Add Second Location"
                 )
 
-        if add_second:
-            try:
+                if add_second:
+                try:
                 employee_id = employee_options[second_employee]
                 location_id = location_options[second_location]
 
@@ -891,9 +890,9 @@ else:
                         .execute()
                     )
 
-                if not duty.data:
+                 if not duty.data:
                         st.error("No saved duty found for this employee and date.")
-                else:
+                 else:
                     duty_row = duty.data[0]
                     duty_id = duty_row["id"]
 
@@ -911,11 +910,11 @@ else:
 
                 existing_ids.add(int(duty_row["location_id"]))
 
-                if location_id in existing_ids:
+                    if location_id in existing_ids:
                             st.warning("This location is already assigned.")
-                elif len(existing_ids) >= 2:
+                    elif len(existing_ids) >= 2:
                             st.warning("This employee already has two locations.")
-                else:
+                     else:
                             missing_rows = [
                                 {
                                     "duty_roster_id": duty_id,
@@ -935,20 +934,20 @@ else:
                             )
                             st.rerun()
 
-            except Exception:
-                    st.error("Could not add the second location.")
+                            except Exception:
+                            st.error("Could not add the second location.")
               
-            st.divider()
-            st.subheader("✏️ Admin Edit Existing Duty")
+                            st.divider()
+                            st.subheader("✏️ Admin Edit Existing Duty")
 
-            edit_duties = (
-                supabase.table("duty_roster")
-                .select("id,duty_date,employee_id,location_id,shift")
-                .eq("duty_date", selected_date.isoformat())
-                .execute()
-            )
+                             edit_duties = (
+                             supabase.table("duty_roster")
+                             .select("id,duty_date,employee_id,location_id,shift")
+                             .eq("duty_date", selected_date.isoformat())
+                              .execute()
+                              )
 
-            if edit_duties.data:
+                             if edit_duties.data:
 
                 employee_names = {
                     int(e["id"]): e["employee_name"]
