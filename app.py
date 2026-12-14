@@ -401,19 +401,17 @@ else:
                     + "**"
                 )
 
-                display_rows = [
-                    {
+  
+                display_rows = []
+
+                for r in roster_rows:
+                    display_rows.append({
                         "S.NO": r["S.NO"],
                         "NAMES": r["NAMES"],
                         "LOCATION": r["LOCATION"],
                         "SHIFT": r["SHIFT"]
-                    }
-                    for r in roster_rows
-        ]
-        
-                ]
-
-                
+                    })
+                    
                 st.dataframe(
                     display_rows,
                     use_container_width=True,
