@@ -1355,7 +1355,6 @@ else:
 
                 except Exception as e:
                     st.error(f"Could not load ODC W/OFF records: {e}")
-
                     else:
                 st.info("No active ODC employees found.")
 
