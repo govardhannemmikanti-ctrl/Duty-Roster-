@@ -1352,15 +1352,13 @@ else:
                             st.rerun()
                     else:
                         st.info("No ODC W/OFF records found.")
-
                 except Exception as e:
                     st.error(f"Could not load ODC W/OFF records: {e}")
-                    else:
-                st.info("No active ODC employees found.")
+
+            st.info("No active ODC employees found.")
 
             st.divider()
             st.subheader("📅 Assign Employee Leave")
-
             all_employee_options = {
                 f'{e["employee_name"]} (ID: {e["id"]})': e["id"]
                 for e in emp_result.data
