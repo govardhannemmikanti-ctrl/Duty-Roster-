@@ -384,21 +384,15 @@ else:
                         "SHIFT": shift_name
                     })
 
-                roster_rows.sort(
-                    key=lambda x: (
-                        x["priority"],
-                        int(x["employee_id"])
-                    )
-                )
-                
 
                 roster_rows.sort(
                     key=lambda x: (
                         x["priority"],
                         int(x["employee_id"])
                     )
-      )
-                  for number, row in enumerate(roster_rows, 1):
+                )
+
+                for number, row in enumerate(roster_rows, 1):
                     row["S.NO"] = number
 
                 st.markdown(
@@ -415,6 +409,8 @@ else:
                         "SHIFT": r["SHIFT"]
                     }
                     for r in roster_rows
+        ]
+        
                 ]
 
                 
