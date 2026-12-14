@@ -875,9 +875,8 @@ else:
                 add_second = st.form_submit_button(
                     "Add Second Location"
                 )
-
-                if add_second:
-                try:
+             if add_second:
+        try:
                 employee_id = employee_options[second_employee]
                 location_id = location_options[second_location]
 
