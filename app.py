@@ -64,67 +64,65 @@ if not st.session_state.get("logged_in", False):
                 secret = st.secrets["SUPABASE_SECRET_KEY"]
 
                 
-# Server-side Admin Gmail / Manager mobile lookup
-admin_client = create_client(url, secret)
 
-if "@" in login_id:
-    result = (
-        admin_client.table("profiles")
-        .select(
-            "id,email,role,active,full_name,mobile"
-        )
-        .eq("email", login_id.strip().lower())
-        .limit(1)
-        .execute()
-    )
-else:
-    result = (
-        admin_client.table("profiles")
-        .select(
-            "id,email,role,active,full_name,mobile"
-        )
-        .eq("mobile", login_id.strip())
-        .limit(1)
-        .execute()
-           )
-    
+                # Server-side Admin Gmail / Manager mobile lookup
+                admin_client = create_client(url, secret)
 
-                
-if not result.data:
-    st.error("Invalid Gmail/mobile number or password.")
-else:
-    profile = result.data[0]
+                if "@" in login_id:
+                    result = (
+                        admin_client.table("profiles")
+                        .select(
+                            "id,email,role,active,full_name,mobile"
+                        )
+                        .eq("email", login_id.strip().lower())
+                        .limit(1)
+                        .execute()
+                    )
+                else:
+                    result = (
+                        admin_client.table("profiles")
+                        .select(
+                            "id,email,role,active,full_name,mobile"
+                        )
+                        .eq("mobile", login_id.strip())
+                        .limit(1)
+                        .execute()
+                    )
+                        
+                if not result.data:
+                    st.error("Invalid Gmail/mobile number or password.")
+                else:
+                    profile = result.data[0]
 
-    profile_role = str(
-        profile.get("role", "")
-    ).strip().lower()
+                    profile_role = str(
+                        profile.get("role", "")
+                    ).strip().lower()
 
-    login_is_email = "@" in login_id
+                    login_is_email = "@" in login_id
 
-    if login_is_email and profile_role != "admin":
-        st.error("Please use Admin Gmail for Admin login.")
+                    if login_is_email and profile_role != "admin":
+                        st.error("Please use Admin Gmail for Admin login.")
 
-    elif not login_is_email and profile_role != "manager":
-        st.error("Please use Manager mobile number for Manager login.")
+                    elif not login_is_email and profile_role != "manager":
+                        st.error("Please use Manager mobile number for Manager login.")
 
-    elif not profile["active"]:
-        st.error("This account is inactive.")
+                    elif not profile["active"]:
+                        st.error("This account is inactive.")
 
-    elif not profile.get("email"):
-        st.error("Login setup is incomplete.")
+                    elif not profile.get("email"):
+                        st.error("Login setup is incomplete.")
 
-    else:
-        auth_client = create_client(url, key)
+                    else:
+                        auth_client = create_client(url, key)
 
-        auth_result = (
-            auth_client.auth.sign_in_with_password({
-                "email": profile["email"],
-                "password": password
-            })
-        )
+                        auth_result = (
+                            auth_client.auth.sign_in_with_password({
+                                "email": profile["email"],
+                                "password": password
+                            })
+                        )
 
-        session = auth_result.session
-        
+                        session = auth_result.session
 
                         if (
                             not session
@@ -141,12 +139,13 @@ else:
                             )
                             st.session_state.user_id = profile["id"]
                             st.session_state.user_role = (
-    str(profile["role"]).strip().lower()
+                                str(profile["role"]).strip().lower()
                             )
                             st.session_state.user_name = (
                                 profile.get("full_name") or "User"
                             )
                             st.rerun()
+            
 
             except Exception:
                 st.error(
