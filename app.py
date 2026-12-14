@@ -1356,11 +1356,11 @@ else:
                 except Exception as e:
                     st.error(f"Could not load ODC W/OFF records: {e}")
 
-            else:
+                    else:
                 st.info("No active ODC employees found.")
 
-                st.divider()
-                st.subheader("📅 Assign Employee Leave")
+            st.divider()
+            st.subheader("📅 Assign Employee Leave")
 
             all_employee_options = {
                 f'{e["employee_name"]} (ID: {e["id"]})': e["id"]
@@ -1432,11 +1432,11 @@ else:
                         except Exception as e:
                             st.error(f"Could not save leave: {e}")
 
-            else:
+                            else:
                 st.info("No active employees found.")
 
-                st.divider()
-                st.subheader("❌ Cancel Employee Leave")
+            st.divider()
+            st.subheader("❌ Cancel Employee Leave")
 
             try:
                 leave_records = (
