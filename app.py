@@ -191,7 +191,11 @@ else:
             "Tomorrow:",
             tomorrow.strftime("%d/%m/%Y")
         )
-
+        st.write("DEBUG ROLE:", repr(st.session_state.user_role))
+        st.write(
+        "DEBUG ADMIN CHECK:",
+        str(st.session_state.user_role).strip().lower() == "admin"
+           )
         if str(st.session_state.user_role).strip().lower() == "admin":
 
             employees = (
