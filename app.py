@@ -160,7 +160,7 @@ else:
             tomorrow.strftime("%d/%m/%Y")
         )
 
-        if st.session_state.user_role == "admin":
+        if str(st.session_state.user_role).strip().lower() == "admin":
 
             employees = (
                 supabase.table("employees")
