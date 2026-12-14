@@ -398,3 +398,402 @@ else:
                         int(x["employee_id"])
                     )
       )
+for number, row in enumerate(roster_rows, 1):
+                    row["S.NO"] = number
+
+                st.markdown(
+                    "**NAMASTE SIR MOBILE CANTEEN DUTY ROTA ON "
+                    + selected_date.strftime("%d/%m/%Y")
+                    + "**"
+                )
+
+                display_rows = [
+                    {
+                        "S.NO": r["S.NO"],
+                        "NAMES": r["NAMES"],
+                        "LOCATION": r["LOCATION"],
+                        "SHIFT": r["SHIFT"]
+                    }
+                    for r in roster_rows
+                ]
+
+                
+                st.dataframe(
+                    display_rows,
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config={
+                        "S.NO": st.column_config.NumberColumn(
+                            "S.NO",
+                            width="small"
+                        ),
+                        "NAMES": st.column_config.TextColumn(
+                            "NAMES",
+                            width="medium"
+                        ),
+                        "LOCATION": st.column_config.TextColumn(
+                            "LOCATION",
+                            width="large"
+                        ),
+                        "SHIFT": st.column_config.TextColumn(
+                            "SHIFT",
+                            width="small"
+                        )
+                    }
+                )
+                
+
+                st.caption(
+                    f"Active employees: {len(roster_rows)}"
+                )
+
+                st.divider()
+                st.subheader("➖ Remove Duty for Selected Date")
+
+                employees_with_duty = [
+                    r for r in roster_rows
+                    if r["employee_id"] in duties_by_employee
+                ]
+
+                if employees_with_duty:
+
+                    remove_options = {
+                        r["NAMES"]: r["employee_id"]
+                        for r in employees_with_duty
+                    }
+
+                    remove_name = st.selectbox(
+                        "Select Employee",
+                        list(remove_options.keys()),
+                        key="remove_daily_employee"
+                    )
+
+                    confirm_remove = st.checkbox(
+                        "Confirm removal from this date only",
+                        key="confirm_daily_remove"
+                    )
+
+                    if st.button("Remove This Date's Duty"):
+
+                        if not confirm_remove:
+                            st.warning("Please confirm removal.")
+                        else:
+                            remove_id = remove_options[remove_name]
+
+                            try:
+                                (
+                                    supabase.table("duty_roster")
+                                    .delete()
+                                    .eq(
+                                        "duty_date",
+                                        selected_date.isoformat()
+                                    )
+                                    .eq(
+                                        "employee_id",
+                                        int(remove_id)
+                                    )
+                                    .execute()
+                                )
+
+                                st.success(
+                                    "Duty removed from this date. "
+                                    "Employee Master and other dates "
+                                    "are unchanged."
+                                )
+                                st.rerun()
+
+                            except Exception:
+                                st.error("Could not remove this duty.")
+
+                else:
+                    st.info(
+                        "No saved duty entries to remove for this date."
+                    )
+
+            except Exception:
+                st.error(
+                    "Could not load the daily roster. "
+                    "Please check Supabase permissions."
+                            )
+                                
+
+            
+            st.divider()
+            st.subheader("➕ Add New Duty")
+
+            employee_options = {
+                f'{e["employee_name"]} (ID: {e["id"]})': e["id"]
+                for e in emp_result.data
+            }
+
+            location_options = {
+                loc["name"]: loc["id"]
+                for loc in loc_result.data
+            }
+
+            shift_options = [
+                "A", "D", "G", "Bk", "Bk2", "B", "C", "6:00pm"
+            ]
+
+            if employee_options and location_options:
+
+                with st.form("add_duty_form"):
+
+                    duty_date = st.date_input(
+                        "Duty Date",
+                        value=tomorrow,
+                        key="add_duty_date"
+                    )
+
+                    employee_name = st.selectbox(
+                        "Select Employee",
+                        list(employee_options.keys())
+                    )
+
+                    first_location = st.selectbox(
+                        "First Location",
+                        list(location_options.keys())
+                    )
+
+                    second_options = [
+                        "None"
+                    ] + [
+                        name for name in location_options
+                        if name != first_location
+                    ]
+
+                    second_location = st.selectbox(
+                        "Second Location (Optional)",
+                        second_options
+                    )
+
+                    shift = st.selectbox(
+                        "Select Shift",
+                        shift_options
+                    )
+
+                    save_duty = st.form_submit_button(
+                        "Save Duty",
+                        use_container_width=True
+                    )
+
+                if save_duty:
+
+                    employee_id = employee_options[employee_name]
+                    first_id = location_options[first_location]
+
+                    selected_location_ids = [first_id]
+
+                    if second_location != "None":
+                        selected_location_ids.append(
+                            location_options[second_location]
+                        )
+
+                    try:
+                        # Prevent duplicate employee entry
+                        existing = (
+                            supabase.table("duty_roster")
+                            .select("id")
+                            .eq("duty_date", duty_date.isoformat())
+                            .eq("employee_id", employee_id)
+                            .execute()
+                        )
+
+                        if existing.data:
+                            st.error(
+                                "This employee already has a duty "
+                                "entry for this date."
+                            )
+
+                        else:
+                            # Save main duty row
+                            saved = (
+                                supabase.table("duty_roster")
+                                .insert({
+                                    "duty_date": duty_date.isoformat(),
+                                    "employee_id": employee_id,
+                                    "location_id": first_id,
+                                    "shift": shift
+                                })
+                                .execute()
+                            )
+
+                            if not saved.data:
+                                st.error("Duty was not saved.")
+
+                            else:
+                                duty_id = saved.data[0]["id"]
+
+                                # Save all assigned locations
+                                child_rows = [
+                                    {
+                                        "duty_roster_id": duty_id,
+                                        "location_id": loc_id
+                                    }
+                                    for loc_id in selected_location_ids
+                                ]
+
+                                try:
+                                    supabase.table(
+                                        "duty_roster_locations"
+                                    ).insert(child_rows).execute()
+
+                                    st.success(
+                                        "Duty saved successfully!"
+                                    )
+                                    st.rerun()
+
+                                except Exception:
+                                    # Remove incomplete duty
+                                    supabase.table(
+                                        "duty_roster"
+                                    ).delete().eq(
+                                        "id", duty_id
+                                    ).execute()
+
+                                    st.error(
+                                        "Could not save locations. "
+                                        "The incomplete duty was removed."
+                                    )
+
+                    except Exception:
+                        st.error(
+                            "Could not save duty. Check database "
+                            "permissions and try again."
+                        )
+
+            else:
+                st.warning(
+                    "Please add active employees and locations first."
+                    )
+
+            
+            st.subheader("🛠️ Admin Duty Correction")
+
+            if employee_options and location_options:
+
+                with st.form("admin_duty_correction_form"):
+
+                    correction_date = st.date_input(
+                        "Correction Date",
+                        value=selected_date,
+                        key="admin_correction_date"
+                    )
+
+                    correction_employee = st.selectbox(
+                        "Select Employee",
+                        list(employee_options.keys()),
+                        key="admin_correction_employee"
+                    )
+
+                    correction_first = st.selectbox(
+                        "First Location",
+                        list(location_options.keys()),
+                        key="admin_correction_first"
+                    )
+
+                    correction_second = st.selectbox(
+                        "Second Location (Optional)",
+                        ["None"] + list(location_options.keys()),
+                        key="admin_correction_second"
+                    )
+
+                    correction_shift = st.selectbox(
+                        "Select Shift",
+                        shift_options,
+                        key="admin_correction_shift"
+                    )
+
+                    confirm_override = st.checkbox(
+                        "I confirm this duty should replace LEAVE/W/OFF for this date.",
+                        key="admin_correction_confirm"
+                    )
+
+                    save_correction = st.form_submit_button(
+                        "Save Admin Duty Correction",
+                        use_container_width=True
+                    )
+
+                if save_correction:
+
+                    if not confirm_override:
+                        st.warning(
+                            "Please confirm the correction first."
+                        )
+
+                    else:
+                        correction_employee_id = employee_options[
+                            correction_employee
+                        ]
+
+                        correction_first_id = location_options[
+                            correction_first
+                        ]
+
+                        correction_second_id = (
+                            location_options[correction_second]
+                            if correction_second != "None"
+                            else None
+                        )
+
+                        if correction_second_id == correction_first_id:
+                            st.error(
+                                "First and second locations must be different."
+                            )
+
+                        else:
+                            try:
+                                existing_correction = (
+                                    supabase.table("duty_roster")
+                                    .select("id")
+                                    .eq(
+                                        "duty_date",
+                                        correction_date.isoformat()
+                                    )
+                                    .eq(
+                                        "employee_id",
+                                        correction_employee_id
+                                    )
+                                    .execute()
+                                )
+
+                                if len(existing_correction.data) > 1:
+                                    st.error(
+                                        "Multiple duty records found. "
+                                        "Please check this employee's records."
+                                    )
+
+                                else:
+                                    if existing_correction.data:
+
+                                        correction_duty_id = (
+                                            existing_correction.data[0]["id"]
+                                        )
+
+                                        supabase.table(
+                                            "duty_roster"
+                                        ).update({
+                                            "location_id": correction_first_id,
+                                            "shift": correction_shift
+                                        }).eq(
+                                            "id",
+                                            correction_duty_id
+                                        ).execute()
+
+                                        supabase.table(
+                                            "duty_roster_locations"
+                                        ).delete().eq(
+                                            "duty_roster_id",
+                                            correction_duty_id
+                                        ).execute()
+
+                                    else:
+
+                                        new_correction = (
+                                            supabase.table("duty_roster")
+                                            .insert({
+                                                "duty_date": correction_date.isoformat(),
+                                                "employee_id": correction_employee_id,
+                                                "location_id": correction_first_id,
+                                                "shift": correction_shift
+                                            })
