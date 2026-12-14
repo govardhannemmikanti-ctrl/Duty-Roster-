@@ -797,3 +797,883 @@ for number, row in enumerate(roster_rows, 1):
                                                 "location_id": correction_first_id,
                                                 "shift": correction_shift
                                             })
+                          .execute()
+                                        )
+
+                                        if not new_correction.data:
+                                            st.error(
+                                                "Could not create the duty."
+                                            )
+                                            correction_duty_id = None
+
+                                        else:
+                                            correction_duty_id = (
+                                                new_correction.data[0]["id"]
+                                            )
+
+                                    if correction_duty_id is not None:
+
+                                        correction_locations = [{
+                                            "duty_roster_id": correction_duty_id,
+                                            "location_id": correction_first_id
+                                        }]
+
+                                        if correction_second_id is not None:
+                                            correction_locations.append({
+                                                "duty_roster_id": correction_duty_id,
+                                                "location_id": correction_second_id
+                                            })
+
+                                        supabase.table(
+                                            "duty_roster_locations"
+                                        ).insert(
+                                            correction_locations
+                                        ).execute()
+
+                                        st.success(
+                                            "Admin duty correction saved successfully!"
+                                        )
+
+                                        st.rerun()
+
+                            except Exception:
+                                st.error(
+                                    "Could not save the correction. "
+                                    "Please check database permissions."
+                                )
+
+                
+            else:
+                st.warning(
+                    "Please add active employees and locations first."
+                )
+
+
+            
+            st.divider()
+            st.subheader("➕ Add Second Location")
+
+            with st.form("add_second_location_form"):
+                second_duty_date = st.date_input(
+                    "Select Duty Date",
+                    value=selected_date,
+                    key="second_location_date"
+                )
+
+                second_employee = st.selectbox(
+                    "Select Employee",
+                    list(employee_options.keys()),
+                    key="second_location_employee"
+                )
+
+                second_location = st.selectbox(
+                    "Select Second Location",
+                    list(location_options.keys()),
+                    key="second_location_name"
+                )
+
+                add_second = st.form_submit_button(
+                    "Add Second Location"
+                )
+
+            if add_second:
+                try:
+                    employee_id = employee_options[second_employee]
+                    location_id = location_options[second_location]
+
+                    duty = (
+                        supabase.table("duty_roster")
+                        .select("id,location_id,shift")
+                        .eq("duty_date", second_duty_date.isoformat())
+                        .eq("employee_id", employee_id)
+                        .limit(1)
+                        .execute()
+                    )
+
+                    if not duty.data:
+                        st.error(
+                            "No saved duty found for this employee and date."
+                        )
+                    else:
+                        duty_row = duty.data[0]
+                        duty_id = duty_row["id"]
+
+                        existing = (
+                            supabase.table("duty_roster_locations")
+                            .select("location_id")
+                            .eq("duty_roster_id", duty_id)
+                            .execute()
+                        )
+
+                        existing_ids = {
+                            int(x["location_id"])
+                            for x in existing.data
+                        }
+
+                        existing_ids.add(int(duty_row["location_id"]))
+
+                        if location_id in existing_ids:
+                            st.warning("This location is already assigned.")
+
+                        elif len(existing_ids) >= 2:
+                            st.warning(
+                                "This employee already has two locations."
+                            )
+
+                        else:
+                            missing_rows = [
+                                {
+                                    "duty_roster_id": duty_id,
+                                    "location_id": loc_id
+                                }
+                                for loc_id in [
+                                    duty_row["location_id"],
+                                    location_id
+                                ]
+                                if int(loc_id) not in existing_ids
+                            ]
+
+                            supabase.table(
+                                "duty_roster_locations"
+                            ).insert(missing_rows).execute()
+
+                            st.success(
+                                "Second location added successfully. "
+                                "The existing shift is unchanged."
+                            )
+                            st.rerun()
+
+                except Exception as e:
+                    st.error(f"Could not add the second location: {e}")
+
+            st.divider()
+            st.subheader("✏️ Admin Edit Existing Duty")
+
+            edit_duties = (
+                supabase.table("duty_roster")
+                .select("id,duty_date,employee_id,location_id,shift")
+                .eq("duty_date", selected_date.isoformat())
+                .execute()
+            )
+
+            if edit_duties.data:
+                employee_names = {
+                    int(e["id"]): e["employee_name"]
+                    for e in emp_result.data
+    }
+        
+
+                location_names = {
+                    int(l["id"]): l["name"]
+                    for l in loc_result.data
+                }
+
+                edit_options = {
+                    f'{employee_names.get(int(d["employee_id"]), "Unknown")} (Duty ID: {d["id"]})': d["id"]
+                    for d in edit_duties.data
+                }
+
+                selected_edit = st.selectbox(
+                    "Select Existing Duty",
+                    list(edit_options.keys()),
+                    key="edit_existing_duty"
+                )
+
+                edit_id = edit_options[selected_edit]
+
+                edit_row = next(
+                    d for d in edit_duties.data
+                    if d["id"] == edit_id
+                )
+
+                old_child = (
+                    supabase.table("duty_roster_locations")
+                    .select("location_id")
+                    .eq("duty_roster_id", edit_id)
+                    .execute()
+                )
+
+                old_location_ids = [
+                    int(x["location_id"])
+                    for x in old_child.data
+                ]
+
+                old_location_ids = list(dict.fromkeys(
+                    [int(edit_row["location_id"])] + old_location_ids
+                ))
+
+                old_second_id = next(
+                    (x for x in old_location_ids
+                     if x != int(edit_row["location_id"])),
+                    None
+                )
+
+                location_options_list = list(location_names.values())
+
+                first_default = location_names.get(
+                    int(edit_row["location_id"])
+                )
+
+                second_default = (
+                    location_names.get(old_second_id)
+                    if old_second_id else "None"
+                )
+
+                with st.form("admin_edit_duty_form"):
+
+                    edit_first = st.selectbox(
+                        "First Location",
+                        location_options_list,
+                        index=location_options_list.index(first_default)
+                    )
+
+                    second_options = ["None"] + location_options_list
+
+                    edit_second = st.selectbox(
+                        "Second Location",
+                        second_options,
+                        index=(
+                            second_options.index(second_default)
+                            if second_default in second_options else 0
+                        )
+                    )
+
+                    edit_shift = st.selectbox(
+                        "Shift",
+                        ["A", "D", "G", "Bk", "Bk2", "B", "C", "6:00pm"],
+                        index=(
+                            ["A", "D", "G", "Bk", "Bk2", "B", "C", "6:00pm"].index(
+                                edit_row["shift"]
+                            )
+                            if edit_row["shift"] in
+                            ["A", "D", "G", "Bk", "Bk2", "B", "C", "6:00pm"]
+                            else 0
+                        )
+                    )
+
+                    save_edit = st.form_submit_button(
+                        "Save Duty Changes"
+                    )
+
+                if save_edit:
+
+                    first_id = next(
+                        k for k, v in location_names.items()
+                        if v == edit_first
+                    )
+
+                    second_id = (
+                        next(
+                            k for k, v in location_names.items()
+                            if v == edit_second
+                        )
+                        if edit_second != "None" else None
+                    )
+
+                    if second_id == first_id:
+                        st.error("First and second locations must be different.")
+                    else:
+                        try:
+                            (
+                                supabase.table("duty_roster")
+                                .update({
+                                    "location_id": first_id,
+                                    "shift": edit_shift
+                                })
+                                .eq("id", edit_id)
+                                .execute()
+                            )
+
+                            (
+                                supabase.table("duty_roster_locations")
+                                .delete()
+                                .eq("duty_roster_id", edit_id)
+                                .execute()
+                            )
+
+                            new_locations = [
+                                {
+                                    "duty_roster_id": edit_id,
+                                    "location_id": first_id
+                                }
+                            ]
+
+                            if second_id is not None:
+                                new_locations.append({
+                                    "duty_roster_id": edit_id,
+                                    "location_id": second_id
+                                })
+
+                            (
+                                supabase.table("duty_roster_locations")
+                                .insert(new_locations)
+                                .execute()
+                            )
+
+                            st.success("Duty updated successfully!")
+                            st.rerun()
+
+                        except Exception:
+                            st.error("Could not update duty. Please check permissions.")
+
+            else:
+                st.info("No existing duties for this selected date.")
+
+            st.divider()
+            
+            st.divider()
+            st.subheader("📅 Regular Staff Weekly OFF")
+
+            weekday_options = {
+                "Monday": 0,
+                "Tuesday": 1,
+                "Wednesday": 2,
+                "Thursday": 3,
+                "Friday": 4,
+                "Saturday": 5,
+                "Sunday": 6
+            }
+
+            regular_employees = {
+                f'{e["employee_name"]} (ID: {e["id"]})': e["id"]
+                for e in emp_result.data
+                if (
+                    e["employee_type"] == "regular"
+                    and e["active"] == True
+                )
+            }
+            if regular_employees:
+
+                with st.form("weekly_off_form"):
+                    off_employee = st.selectbox(
+                        "Select Regular Employee",
+                        list(regular_employees.keys())
+                    )
+
+                    off_weekday = st.selectbox(
+                        "Select Weekly OFF Day",
+                        list(weekday_options.keys())
+                    )
+
+                    save_weekly_off = st.form_submit_button(
+                        "Save / Change Weekly OFF"
+                    )
+
+                if save_weekly_off:
+                    try:
+                        employee_id = regular_employees[off_employee]
+
+                        existing_off = (
+                            supabase.table("weekly_off")
+                            .select("id")
+                            .eq("employee_id", employee_id)
+                            .limit(1)
+                            .execute()
+                        )
+
+                        if existing_off.data:
+                            supabase.table("weekly_off").update({
+                                "weekday": weekday_options[off_weekday]
+                            }).eq(
+                                "employee_id", employee_id
+                            ).execute()
+                        else:
+                            supabase.table("weekly_off").insert({
+                                "employee_id": employee_id,
+                                "weekday": weekday_options[off_weekday]
+                            }).execute()
+
+                        st.success("Weekly OFF saved successfully!")
+                        st.rerun()
+
+                    except Exception as e:
+                        st.error(f"Could not save Weekly OFF: {e}")
+
+                st.divider()
+                st.subheader("❌ Cancel Regular Staff Weekly OFF")
+
+                try:
+                    saved_offs = (
+                        supabase.table("weekly_off")
+                        .select("employee_id,weekday")
+                        .execute()
+)
+    saved_options = {}
+
+                    for item in saved_offs.data:
+                        for emp in emp_result.data:
+                            if (
+                                emp["id"] == item["employee_id"]
+                                and emp["employee_type"] == "regular"
+                            ):
+                                day_name = next(
+                                    day for day, number in weekday_options.items()
+                                    if number == item["weekday"]
+                                )
+
+                                label = (
+                                    f'{emp["employee_name"]} '
+                                    f'(ID: {emp["id"]}) - {day_name}'
+                                )
+
+                                saved_options[label] = emp["id"]
+
+                    if saved_options:
+                        with st.form("cancel_weekly_off_form"):
+                            cancel_employee = st.selectbox(
+                                "Select Weekly OFF to Cancel",
+                                list(saved_options.keys())
+                            )
+
+                            cancel_weekly_off = st.form_submit_button(
+                                "Cancel Weekly OFF"
+                            )
+
+                        if cancel_weekly_off:
+                            try:
+                                supabase.table("weekly_off").delete().eq(
+                                    "employee_id",
+                                    saved_options[cancel_employee]
+                                ).execute()
+
+                                st.success("Weekly OFF cancelled successfully!")
+                                st.rerun()
+
+                            except Exception as e:
+                                st.error(f"Could not cancel Weekly OFF: {e}")
+                    else:
+                        st.info("No regular staff Weekly OFF records found.")
+
+                except Exception as e:
+                    st.error(f"Could not load Weekly OFF records: {e}")
+
+            else:
+                st.info("No active regular employees found.")
+
+            
+            st.divider()
+            st.subheader("📅 ODC Date-wise W/OFF")
+
+            odc_employees = {
+                f'{e["employee_name"]} (ID: {e["id"]})': e["id"]
+                for e in emp_result.data
+                if e["employee_type"] == "odc"
+            }
+
+            if odc_employees:
+
+                with st.form("odc_daily_off_form"):
+                    odc_employee = st.selectbox(
+                        "Select ODC Employee",
+                        list(odc_employees.keys())
+                    )
+
+                    odc_off_date = st.date_input(
+                        "Select W/OFF Date",
+                        value=tomorrow,
+                        key="odc_off_date"
+                    )
+
+                    assign_odc_off = st.form_submit_button(
+                        "Assign W/OFF"
+                    )
+
+                if assign_odc_off:
+                    try:
+                        employee_id = odc_employees[odc_employee]
+
+                        existing_odc_off = (
+                            supabase.table("odc_daily_off")
+                            .select("id")
+                            .eq("employee_id", employee_id)
+                            .eq("off_date", odc_off_date.isoformat())
+                            .execute()
+                        )
+
+                        if existing_odc_off.data:
+                            st.warning("W/OFF is already assigned for this date.")
+                        else:
+                            supabase.table("odc_daily_off").insert({
+                                "employee_id": employee_id,
+                                "off_date": odc_off_date.isoformat()
+                            }).execute()
+
+                            st.success("ODC W/OFF assigned successfully!")
+                            st.rerun()
+
+                    except Exception as e:
+                        st.error(f"Could not assign ODC W/OFF: {e}")
+
+                st.divider()
+                st.subheader("❌ Cancel ODC Date-wise W/OFF")
+
+                try:
+                    odc_off_records = (
+                        supabase.table("odc_daily_off")
+                        .select("id,employee_id,off_date")
+                        .order("off_date", desc=True)
+                        .execute()
+                    )
+
+                    odc_cancel_options = {}
+
+                    for item in odc_off_records.data:
+                        for emp in emp_result.data:
+                            if (
+                                emp["id"] == item["employee_id"]
+                                and emp["employee_type"] == "odc"
+                            ):
+                                label = (
+                                    f'{emp["employee_name"]} - '
+                                    f'{item["off_date"]}'
+                                )
+                                odc_cancel_options[label] = item["id"]
+
+                    if odc_cancel_options:
+                        with st.form("cancel_odc_off_form"):
+                            cancel_odc_off = st.selectbox(
+                                "Select ODC W/OFF to Cancel",
+                                list(odc_cancel_options.keys())
+                            )
+
+                            cancel_odc_button = st.form_submit_button(
+                                "Cancel ODC W/OFF"
+                            )
+
+                        if cancel_odc_button:
+                            supabase.table("odc_daily_off").delete().eq(
+                                "id",
+                                odc_cancel_options[cancel_odc_off]
+                            ).execute()
+
+                            st.success("ODC W/OFF cancelled successfully!")
+                            st.rerun()
+                    else:
+                        st.info("No ODC W/OFF records found.")
+                except Exception as e:
+                    st.error(f"Could not load ODC W/OFF records: {e}")
+            else:
+                st.info("No active ODC employees found.")
+
+            st.divider()
+            st.subheader("📅 Assign Employee Leave")
+            all_employee_options = {
+                f'{e["employee_name"]} (ID: {e["id"]})': e["id"]
+                for e in emp_result.data
+            }
+
+            if all_employee_options:
+
+                with st.form("assign_employee_leave_form"):
+
+                    leave_employee = st.selectbox(
+                        "Select Employee",
+                        list(all_employee_options.keys())
+                    )
+
+                    leave_from_date = st.date_input(
+                        "Leave From Date",
+                        value=tomorrow,
+                        key="leave_from_date"
+                    )
+
+                    leave_to_date = st.date_input(
+                        "Leave To Date",
+                        value=tomorrow,
+                        key="leave_to_date"
+                    )
+
+                    save_leave = st.form_submit_button(
+                        "Save Employee Leave"
+                    )
+
+                
+                if save_leave:
+
+                    if leave_to_date < leave_from_date:
+                        st.error("To Date cannot be before From Date.")
+
+                    else:
+                        try:
+                            employee_id = all_employee_options[leave_employee]
+
+                            existing_leaves = (
+                                supabase.table("leaves")
+                                .select("from_date,to_date")
+                                .eq("employee_id", employee_id)
+                                .execute()
+                            )
+
+                            overlap = any(
+                                leave_from_date.isoformat() <= item["to_date"]
+                                and leave_to_date.isoformat() >= item["from_date"]
+                                for item in existing_leaves.data
+                            )
+
+                            if overlap:
+                                st.warning(
+                                    "This employee already has leave "
+                                    "during the selected dates."
+                                )
+                            else:
+                                supabase.table("leaves").insert({
+                                    "employee_id": employee_id,
+                                    "from_date": leave_from_date.isoformat(),
+                                    "to_date": leave_to_date.isoformat()
+                                }).execute()
+
+                                st.success("Employee leave saved successfully!")
+                                st.rerun()
+
+                        except Exception as e:
+                            st.error(f"Could not save leave: {e}")
+
+            else:
+                st.info("No active employees found.")
+                        
+
+            st.divider()
+            st.subheader("❌ Cancel Employee Leave")
+
+            try:
+                leave_records = (
+                    supabase.table("leaves")
+                    .select("id,employee_id,from_date,to_date")
+                    .order("from_date", desc=True)
+                    .execute()
+                )
+
+                leave_options = {}
+
+                for item in leave_records.data:
+                    for emp in emp_result.data:
+                        if emp["id"] == item["employee_id"]:
+                            label = (
+                                f'{emp["employee_name"]} - '
+                                f'{item["from_date"]} to {item["to_date"]}'
+                            )
+                            leave_options[label] = item["id"]
+
+                if leave_options:
+
+                    with st.form("cancel_employee_leave_form"):
+                        cancel_leave = st.selectbox(
+                            "Select Leave to Cancel",
+                            list(leave_options.keys())
+                        )
+
+                        cancel_leave_button = st.form_submit_button(
+                            "Cancel Employee Leave"
+                        )
+
+                    if cancel_leave_button:
+                        supabase.table("leaves").delete().eq(
+                            "id",
+                            leave_options[cancel_leave]
+                        ).execute()
+
+                        st.success("Employee leave cancelled successfully!")
+                        st.rerun()
+
+                else:
+                    st.info("No employee leave records found.")
+
+            except Exception as e:
+                st.error(f"Could not load employee leave records: {e}")
+            st.subheader("👥 Employee Master")
+
+            with st.expander("➕ Add New Employee"):
+
+                with st.form("add_employee_form"):
+                    new_employee_name = st.text_input(
+                        "Employee Name"
+                    )
+
+                    new_employee_type = st.selectbox(
+                        "Employee Type",
+                        ["regular", "odc"]
+                    )
+
+                    add_employee = st.form_submit_button(
+                        "Add Employee"
+                    )
+
+                if add_employee:
+                    if not new_employee_name.strip():
+                        st.error("Enter employee name.")
+                    else:
+                        try:
+                            existing_names = [
+                                e["employee_name"].strip().lower()
+                                for e in emp_result.data
+                            ]
+
+                            if new_employee_name.strip().lower() in existing_names:
+                                st.error("Employee already exists.")
+                            else:
+                                supabase.table("employees").insert({
+                                    "employee_name": new_employee_name.strip(),
+                                    "employee_type": new_employee_type,
+                                    "active": True
+                                }).execute()
+
+                                st.success("Employee added successfully!")
+                                st.rerun()
+
+                        except Exception:
+                            st.error("Could not add employee.")
+
+            
+            with st.expander("✏️ Edit Employee Details"):
+
+                try:
+                    edit_result = (
+                        supabase.table("employees")
+                        .select("id,employee_name,mobile,employee_type")
+                        .eq("active", True)
+                        .order("employee_name")
+                        .execute()
+                    )
+
+                    edit_employees = {
+                        f'{e["employee_name"]} (ID: {e["id"]})': e
+                        for e in edit_result.data
+                    }
+
+                    if edit_employees:
+
+                        selected_edit_name = st.selectbox(
+                            "Select Employee to Edit",
+                            list(edit_employees.keys()),
+                            key="edit_employee_select"
+                        )
+
+                        selected_edit_employee = edit_employees[
+                            selected_edit_name
+                        ]
+
+                        with st.form("edit_employee_form"):
+
+                            edited_name = st.text_input(
+                                "Employee Name",
+                                value=selected_edit_employee["employee_name"]
+                            )
+
+                            edited_mobile = st.text_input(
+                                "Mobile Number",
+                                value=selected_edit_employee.get("mobile") or ""
+                            )
+
+                            edited_type = st.selectbox(
+                                "Employee Type",
+                                ["regular", "odc"],
+                                index=(
+                                    0 if selected_edit_employee["employee_type"]
+                                    == "regular" else 1
+                                )
+                            )
+
+                            save_employee_changes = st.form_submit_button(
+                                "Save Employee Changes"
+                            )
+
+                        if save_employee_changes:
+
+                            if not edited_name.strip():
+                                st.error("Enter employee name.")
+
+                            else:
+                                try:
+                                    supabase.table("employees").update({
+                                        "employee_name": edited_name.strip(),
+                                        "mobile": edited_mobile.strip() or None,
+                                        "employee_type": edited_type
+                                    }).eq(
+                                        "id",
+                                        selected_edit_employee["id"]
+                                    ).execute()
+
+                                    st.success(
+                                        "Employee details updated successfully!"
+                                    )
+                                    st.rerun()
+
+                                except Exception as e:
+                                    st.error(
+                                        f"Could not update employee: {e}"
+                                    )
+
+                    else:
+                        st.info("No active employees found.")
+
+                except Exception as e:
+                    st.error(f"Could not load employees: {e}")
+                    
+            with st.expander("➖ Deactivate Employee"):
+
+                active_employees = [
+                    e for e in emp_result.data
+                    if e["employee_name"]
+                ]
+
+                employee_to_deactivate = st.selectbox(
+                    "Select Employee",
+                    active_employees,
+                    format_func=lambda e: e["employee_name"],
+                    key="deactivate_employee"
+                )
+
+                confirm_deactivate = st.checkbox(
+                    "Confirm deactivation"
+                )
+
+                if st.button("Deactivate Employee"):
+                    if not confirm_deactivate:
+                        st.warning("Please confirm first.")
+                    else:
+                        try:
+                            supabase.table("employees").update({
+                                "active": False
+                            }).eq(
+                                "id",
+                                employee_to_deactivate["id"]
+                            ).execute()
+
+                            st.success(
+                                "Employee deactivated. "
+                                "Historical records are preserved."
+                            )
+                            st.rerun()
+
+                        except Exception:
+                            st.error("Could not deactivate employee.")
+                            
+            st.subheader("Management Modules")
+            st.write("""
+            - Daily Duty Roster
+            - Add, Edit and Delete Duty
+            - Monthly Roster
+            - Employee Master
+            - Location Master
+            - Weekly OFF
+            - Leave Management
+            - Manager Account Creation
+            """)
+
+        else:
+            st.success("Manager login successful.")
+            st.info(
+                "Manager dashboard will be configured "
+                "for the assigned outlet."
+            )
+
+    except Exception:
+        clear_login()
+        st.error(
+            "Your login session needs refreshing. "
+            "Please log in again."
+        )
+
+st.divider()
+st.caption("Duty Roster Management System")
+
