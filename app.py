@@ -1389,6 +1389,7 @@ else:
                         "Save Employee Leave"
                     )
 
+                
                 if save_leave:
 
                     if leave_to_date < leave_from_date:
@@ -1409,7 +1410,7 @@ else:
                                 leave_from_date.isoformat() <= item["to_date"]
                                 and leave_to_date.isoformat() >= item["from_date"]
                                 for item in existing_leaves.data
-                                                         )
+                            )
 
                             if overlap:
                                 st.warning(
@@ -1426,11 +1427,12 @@ else:
                                 st.success("Employee leave saved successfully!")
                                 st.rerun()
 
-                except Exception as e:
-            st.error(f"Could not save leave: {e}")
+                        except Exception as e:
+                            st.error(f"Could not save leave: {e}")
 
             else:
                 st.info("No active employees found.")
+                        
 
             st.divider()
             st.subheader("❌ Cancel Employee Leave")
