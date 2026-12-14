@@ -1139,8 +1139,8 @@ else:
                 f'{e["employee_name"]} (ID: {e["id"]})': e["id"]
                 for e in emp_result.data
                 if (
-    e["employee_type"] == "regular"
-    and e["active"] == True
+                    e["employee_type"] == "regular"
+                    and e["active"] == True
                 )
             }
             if regular_employees:
