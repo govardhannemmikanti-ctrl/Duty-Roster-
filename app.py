@@ -1426,8 +1426,8 @@ else:
                                 st.success("Employee leave saved successfully!")
                                 st.rerun()
 
-                            except Exception as e:
-                            st.error(f"Could not save leave: {e}")
+                except Exception as e:
+            st.error(f"Could not save leave: {e}")
 
             else:
                 st.info("No active employees found.")
