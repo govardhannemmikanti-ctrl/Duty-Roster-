@@ -42,7 +42,9 @@ if not st.session_state.get("logged_in", False):
     st.header("Login")
 
     with st.form("login_form"):
-        mobile = st.text_input("Mobile Number")
+        login_id = st.text_input(
+    "Admin Gmail / Manager Mobile Number"
+        )
         password = st.text_input(
             "Password",
             type="password"
