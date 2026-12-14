@@ -1191,8 +1191,9 @@ else:
                         supabase.table("weekly_off")
                         .select("employee_id,weekday")
                         .execute()
-)
-    saved_options = {}
+                    )
+
+                    saved_options = {}
 
                     for item in saved_offs.data:
                         for emp in emp_result.data:
@@ -1209,6 +1210,7 @@ else:
                                     f'{emp["employee_name"]} '
                                     f'(ID: {emp["id"]}) - {day_name}'
                                 )
+                                
 
                                 saved_options[label] = emp["id"]
 
