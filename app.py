@@ -850,6 +850,7 @@ else:
                 )
 
 
+            
             st.divider()
             st.subheader("➕ Add Second Location")
 
@@ -875,12 +876,13 @@ else:
                 add_second = st.form_submit_button(
                     "Add Second Location"
                 )
-                if add_second:
-                try:
-                employee_id = employee_options[second_employee]
-                location_id = location_options[second_location]
 
-                duty = (
+            if add_second:
+                try:
+                    employee_id = employee_options[second_employee]
+                    location_id = location_options[second_location]
+
+                    duty = (
                         supabase.table("duty_roster")
                         .select("id,location_id,shift")
                         .eq("duty_date", second_duty_date.isoformat())
@@ -889,37 +891,46 @@ else:
                         .execute()
                     )
 
-                 if not duty.data:
-                        st.error("No saved duty found for this employee and date.")
-                 else:
-                    duty_row = duty.data[0]
-                    duty_id = duty_row["id"]
+                    if not duty.data:
+                        st.error(
+                            "No saved duty found for this employee and date."
+                        )
+                    else:
+                        duty_row = duty.data[0]
+                        duty_id = duty_row["id"]
 
-                    existing = (
+                        existing = (
                             supabase.table("duty_roster_locations")
                             .select("location_id")
                             .eq("duty_roster_id", duty_id)
                             .execute()
                         )
 
-                existing_ids = {
+                        existing_ids = {
                             int(x["location_id"])
                             for x in existing.data
                         }
 
-                existing_ids.add(int(duty_row["location_id"]))
+                        existing_ids.add(int(duty_row["location_id"]))
 
-                    if location_id in existing_ids:
+                        if location_id in existing_ids:
                             st.warning("This location is already assigned.")
-                    elif len(existing_ids) >= 2:
-                            st.warning("This employee already has two locations.")
-                     else:
+
+                        elif len(existing_ids) >= 2:
+                            st.warning(
+                                "This employee already has two locations."
+                            )
+
+                        else:
                             missing_rows = [
                                 {
                                     "duty_roster_id": duty_id,
                                     "location_id": loc_id
                                 }
-                                for loc_id in [duty_row["location_id"], location_id]
+                                for loc_id in [
+                                    duty_row["location_id"],
+                                    location_id
+                                ]
                                 if int(loc_id) not in existing_ids
                             ]
 
@@ -933,25 +944,25 @@ else:
                             )
                             st.rerun()
 
-                            except Exception:
-                            st.error("Could not add the second location.")
-              
-                            st.divider()
-                            st.subheader("✏️ Admin Edit Existing Duty")
+                except Exception as e:
+                    st.error(f"Could not add the second location: {e}")
 
-                             edit_duties = (
-                             supabase.table("duty_roster")
-                             .select("id,duty_date,employee_id,location_id,shift")
-                             .eq("duty_date", selected_date.isoformat())
-                              .execute()
-                              )
+            st.divider()
+            st.subheader("✏️ Admin Edit Existing Duty")
 
-                             if edit_duties.data:
+            edit_duties = (
+                supabase.table("duty_roster")
+                .select("id,duty_date,employee_id,location_id,shift")
+                .eq("duty_date", selected_date.isoformat())
+                .execute()
+            )
 
+            if edit_duties.data:
                 employee_names = {
                     int(e["id"]): e["employee_name"]
                     for e in emp_result.data
-                }
+    }
+        
 
                 location_names = {
                     int(l["id"]): l["name"]
